@@ -92,7 +92,7 @@ class BusinessLeadService
      */
     public function convert(BusinessLead $business, array $options = [], ?User $leadOwner = null): BusinessLead
     {
-        $leadOwner ??= $business->user;
+        $leadOwner ??= $this->defaultLeadOwner($business);
 
         return DB::transaction(function () use ($business, $options, $leadOwner) {
             $dup = $this->findDuplicates($leadOwner, $business->phone);
@@ -103,6 +103,23 @@ class BusinessLeadService
 
             return $business->refresh()->load('lead');
         });
+    }
+
+    /**
+     * Who gets the CRM lead when nobody is picked: the assigned salesperson, else the finder when they do
+     * CRM work, else the person saving it.
+     */
+    public function defaultLeadOwner(BusinessLead $business, ?User $actor = null): User
+    {
+        $assignee = $business->assignee;
+        if ($assignee && $assignee->is_active && $assignee->canUseCrm()) {
+            return $assignee;
+        }
+        if ($business->user?->canUseCrm()) {
+            return $business->user;
+        }
+
+        return $actor ?? auth()->user() ?? $business->user;
     }
 
     /**
@@ -208,7 +225,13 @@ class BusinessLeadService
             $lead = ($leadOwner ?? $business->user)->leads()->create($this->leadAttributes($business, $options));
             AuditLog::record('business_lead.saved_to_crm', $business, ['lead_id' => $lead->id]);
         }
-        $business->forceFill(['lead_id' => $lead->id])->save();
+        // The salesperson working the lead is the business's assignee (none when the finder works it).
+        $assignee = (int) $lead->user_id === (int) $business->user_id ? null : (int) $lead->user_id;
+        $business->forceFill([
+            'lead_id' => $lead->id,
+            'assigned_to' => $assignee,
+            'assigned_at' => $assignee === $business->assigned_to ? $business->assigned_at : ($assignee ? now() : null),
+        ])->save();
 
         if ($business->do_not_contact) {
             $this->markDoNotContact($lead, true);

@@ -21,7 +21,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Route model binding scoped to the authenticated user: records outside the user's reach are a 404.
-        // API (mobile app): own records only. Web panel: own, team (managers) or all (admins).
+        // Leads / follow-ups — API (mobile app): own records only. Web panel: own, team (managers) or all (admins).
         $scoped = function (string $model) {
             return function (string $value) use ($model) {
                 $user = auth()->user();
@@ -37,7 +37,14 @@ class AppServiceProvider extends ServiceProvider
         };
         Route::bind('lead', $scoped(Lead::class));
         Route::bind('followup', $scoped(Followup::class));
-        Route::bind('businessLead', $scoped(BusinessLead::class));
+        // Businesses: found by or assigned to someone the user can see, in the web panel and the API alike
+        // (sales: own + assigned to them; manager: their team; admin: all).
+        Route::bind('businessLead', function (string $value) {
+            $user = auth()->user();
+            abort_unless($user, 404);
+
+            return BusinessLead::query()->visibleTo($user)->findOrFail((int) $value);
+        });
         Route::bind('managedUser', fn (string $value) => \App\Models\User::findOrFail((int) $value));
         Route::bind('category', fn (string $value) => \App\Models\FinderCategory::findOrFail((int) $value));
         \App\Support\Categories::flush();   // fresh category list for every app instance

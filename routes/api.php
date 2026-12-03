@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BusinessFinder\BusinessAssignmentController;
 use App\Http\Controllers\Api\BusinessFinder\BusinessFinderController;
 use App\Http\Controllers\Api\BusinessFinder\BusinessLeadController;
 use App\Http\Controllers\Api\BusinessFinder\BusinessLeadExportController;
@@ -75,6 +76,12 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
         Route::get('leads', [BusinessLeadController::class, 'index']);
         Route::post('leads', [BusinessLeadController::class, 'store']);
+
+        // Managers / admins hand businesses to salespeople (declared before the {businessLead} routes)
+        Route::get('assignees', [BusinessAssignmentController::class, 'assignees']);
+        Route::post('leads/bulk-assign', [BusinessAssignmentController::class, 'bulkAssign']);
+        Route::post('leads/{businessLead}/assign', [BusinessAssignmentController::class, 'assign']);
+
         Route::get('leads/{businessLead}', [BusinessLeadController::class, 'show']);
         Route::put('leads/{businessLead}', [BusinessLeadController::class, 'update']);
         Route::delete('leads/{businessLead}', [BusinessLeadController::class, 'destroy']);

@@ -39,6 +39,9 @@ class BusinessLead extends Model
             'website_status' => WebsiteStatus::class,
             'contact_status' => ContactStatus::class,
             'website_checked_at' => 'datetime',
+            'user_id' => 'integer',
+            'assigned_to' => 'integer',
+            'assigned_at' => 'datetime',
             'contact_verified_at' => 'date',
             'do_not_contact' => 'boolean',
         ];
@@ -64,6 +67,24 @@ class BusinessLead extends Model
         return $this->belongsTo(Lead::class);
     }
 
+    /** Salesperson who works this business (user_id stays the person who found it). */
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    /** View, edit, verify and save to CRM: the finder, the assignee, or their manager / an admin. */
+    public function canBeEditedBy(User $user): bool
+    {
+        return $user->canEdit($this->user_id) || ($this->assigned_to !== null && $user->canEdit($this->assigned_to));
+    }
+
+    /** Remove the record: only the finder or their manager / an admin (not the assignee). */
+    public function canBeDeletedBy(User $user): bool
+    {
+        return $user->canEdit($this->user_id);
+    }
+
     public function search(): BelongsTo
     {
         return $this->belongsTo(BusinessSearch::class, 'business_search_id');
@@ -76,11 +97,22 @@ class BusinessLead extends Model
 
     // ---------- Scopes ----------
 
+    /** Found by or assigned to someone this user can see (sales: themselves; manager: team; admin: all). */
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
         $ids = $user->visibleUserIds();
 
-        return $ids === null ? $query : $query->whereIn($query->qualifyColumn('user_id'), $ids);
+        return $ids === null ? $query : $query->where(fn (Builder $q) => $q
+            ->whereIn($q->qualifyColumn('user_id'), $ids)
+            ->orWhereIn($q->qualifyColumn('assigned_to'), $ids));
+    }
+
+    /** Found by or assigned to this one user. */
+    public function scopeOwnedOrAssigned(Builder $query, int $userId): Builder
+    {
+        return $query->where(fn (Builder $q) => $q
+            ->where($q->qualifyColumn('user_id'), $userId)
+            ->orWhere($q->qualifyColumn('assigned_to'), $userId));
     }
 
     /** Business name, contact person, phone, email, city or area. */

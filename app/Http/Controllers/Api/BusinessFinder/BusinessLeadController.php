@@ -11,6 +11,7 @@ use App\Http\Resources\BusinessLeadResource;
 use App\Http\Resources\LeadResource;
 use App\Models\AuditLog;
 use App\Models\BusinessLead;
+use App\Services\BusinessFinder\BusinessAssignmentService;
 use App\Services\BusinessFinder\BusinessLeadQuery;
 use App\Services\BusinessFinder\BusinessLeadService;
 use App\Services\BusinessFinder\WebsiteChecker;
@@ -74,6 +75,8 @@ class BusinessLeadController extends Controller
             new OA\Parameter(name: 'lead_status', in: 'query', description: 'Status of the linked CRM lead', schema: new OA\Schema(type: 'string', enum: ['New', 'Interested', 'Follow-up', 'Won', 'Lost'])),
             new OA\Parameter(name: 'scope', in: 'query', schema: new OA\Schema(type: 'string', default: 'all', enum: ['all', 'verified_contacts', 'no_website', 'followups'])),
             new OA\Parameter(name: 'sort', in: 'query', schema: new OA\Schema(type: 'string', default: 'latest', enum: ['latest', 'oldest', 'name', 'city'])),
+            new OA\Parameter(name: 'owner', in: 'query', description: 'me (default) = found by or assigned to me; team = everyone I can see (managers, admins); <user id> = one team member', schema: new OA\Schema(type: 'string', default: 'me')),
+            new OA\Parameter(name: 'assigned_to', in: 'query', description: 'none = not assigned, any = assigned, me = assigned to me, <user id>', schema: new OA\Schema(type: 'string')),
             new OA\Parameter(ref: '#/components/parameters/page'),
             new OA\Parameter(ref: '#/components/parameters/per_page'),
         ],
@@ -88,10 +91,11 @@ class BusinessLeadController extends Controller
     )]
     public function index(Request $request): AnonymousResourceCollection
     {
-        $filters = $request->validate(BusinessLeadQuery::rules());
+        $filters = $request->validate(BusinessLeadQuery::rules() + ['owner' => ['nullable', 'regex:/^(me|team|\d+)$/']]);
+        $base = BusinessLeadQuery::baseFor($request->user(), $filters['owner'] ?? 'me');
 
         return BusinessLeadResource::collection(
-            BusinessLeadQuery::build($request->user(), $filters)->with('lead')
+            BusinessLeadQuery::build($request->user(), $filters, $base)->with(['lead.user:id,name', 'user:id,name', 'assignee:id,name'])
                 ->paginate($this->perPage())->withQueryString()
         );
     }
@@ -173,8 +177,9 @@ class BusinessLeadController extends Controller
             new OA\Response(response: 404, ref: '#/components/responses/NotFound'),
         ]
     )]
-    public function destroy(BusinessLead $businessLead): JsonResponse
+    public function destroy(Request $request, BusinessLead $businessLead): JsonResponse
     {
+        abort_unless($businessLead->canBeDeletedBy($request->user()), 403, 'Only the person who found this business (or their manager) can remove it.');
         $businessLead->delete();
         AuditLog::record('business_lead.deleted', $businessLead, ['business_name' => $businessLead->business_name]);
 
@@ -183,11 +188,13 @@ class BusinessLeadController extends Controller
 
     #[OA\Post(
         path: '/api/business-finder/leads/{id}/convert', summary: 'Save a researched business to the CRM',
-        description: 'Creates the CRM lead (same mapping as Add Business to CRM) and optionally schedules the first call. 409 when already saved or when the phone belongs to another lead (use on_duplicate=link).',
+        description: 'Creates the CRM lead (same mapping as Add Business to CRM) and optionally schedules the first call. 409 when already saved or when the phone belongs to another lead (use on_duplicate=link). '
+            .'The lead goes to `assign_to` (managers/admins), else the assigned salesperson, else whoever found the business (if they do CRM work), else you.',
         tags: ['Business Finder leads'], security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))],
         requestBody: new OA\RequestBody(content: new OA\JsonContent(properties: [
             new OA\Property(property: 'on_duplicate', type: 'string', enum: ['reject', 'link'], default: 'reject'),
+            new OA\Property(property: 'assign_to', type: 'integer', nullable: true, description: 'Managers/admins: salesperson who gets the lead (GET /api/business-finder/assignees)'),
             new OA\Property(property: 'priority', type: 'string', enum: ['High', 'Medium', 'Low'], default: 'Medium'),
             new OA\Property(property: 'lead_status', type: 'string', enum: ['New', 'Interested', 'Follow-up', 'Won', 'Lost'], default: 'New'),
             new OA\Property(property: 'next_followup_date', type: 'string', format: 'date', nullable: true, example: '2026-11-12'),
@@ -206,7 +213,7 @@ class BusinessLeadController extends Controller
             new OA\Response(response: 422, ref: '#/components/responses/ValidationError'),
         ]
     )]
-    public function convert(ConvertBusinessLeadRequest $request, BusinessLead $businessLead): JsonResponse
+    public function convert(ConvertBusinessLeadRequest $request, BusinessLead $businessLead, BusinessAssignmentService $assignments): JsonResponse
     {
         abort_unless($request->user()->canUseCrm(), 403, 'Researchers cannot save businesses to the CRM. A manager or admin does this.');
         if ($businessLead->isSavedToCrm()) {
@@ -215,7 +222,12 @@ class BusinessLeadController extends Controller
                 'lead' => new LeadResource($businessLead->lead),
             ], 409);
         }
-        $business = $this->service->convert($businessLead, $request->options());
+        $owner = null;
+        if ($request->filled('assign_to')) {
+            $owner = $assignments->canAssign($request->user()) ? $assignments->findAssignee($request->user(), $request->integer('assign_to')) : null;
+            abort_if($owner === null, 403, 'You cannot assign this lead to that user.');
+        }
+        $business = $this->service->convert($businessLead, $request->options(), $owner ?? $this->service->defaultLeadOwner($businessLead, $request->user()));
 
         return response()->json($this->payload($business));
     }
@@ -283,7 +295,7 @@ class BusinessLeadController extends Controller
 
     private function payload(BusinessLead $business, bool $withTimeline = false): array
     {
-        $business->loadMissing('lead');
+        $business->loadMissing(['lead.user:id,name', 'user:id,name', 'assignee:id,name']);
         $lead = $business->lead;
         if ($lead && $withTimeline) {
             $lead->load(['followups' => fn ($q) => $q

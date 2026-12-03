@@ -6,6 +6,7 @@ use App\Support\Categories;
 use App\Enums\ContactStatus;
 use App\Enums\LeadStatus;
 use App\Enums\WebsiteStatus;
+use App\Models\BusinessLead;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rule;
@@ -33,13 +34,33 @@ class BusinessLeadQuery
             'ids.*' => ['integer'],
             'include_do_not_contact' => ['nullable', 'boolean'],
             'sort' => ['nullable', Rule::in(['latest', 'oldest', 'name', 'city'])],
+            // none = not assigned to anyone, any = assigned, me = assigned to me, <user id>
+            'assigned_to' => ['nullable', 'regex:/^(none|any|me|\d+)$/'],
         ];
     }
 
-    /** $base: optional starting query (web team views); defaults to the user's own records. */
+    /**
+     * Whose businesses: "me" = found by or assigned to me; "team" = everyone I can see (managers, admins);
+     * <user id> = found by or assigned to that team member. Non-team users always get "me".
+     */
+    public static function baseFor(User $user, ?string $owner = 'me'): Builder
+    {
+        $q = BusinessLead::query();
+        if (! $user->canViewTeam() || $owner === null || $owner === '' || $owner === 'me') {
+            return $q->ownedOrAssigned($user->id);
+        }
+        if (is_numeric($owner) && $user->canSeeUser((int) $owner)) {
+            return $q->ownedOrAssigned((int) $owner);
+        }
+
+        return $q->visibleTo($user);   // "team" (or an id outside the team: fall back to everything visible)
+    }
+
+    /** $base: optional starting query (see baseFor); defaults to businesses found by or assigned to the user. */
     public static function build(User $user, array $f, ?Builder $base = null): Builder
     {
-        $q = ($base ?? $user->businessLeads()->getQuery())
+        $assigned = $f['assigned_to'] ?? null;
+        $q = ($base ?? self::baseFor($user))
             ->search($f['search'] ?? null)
             ->when($f['category'] ?? null, fn ($q, $v) => $v === Categories::ALL ? $q : $q->where('category', $v))
             ->when($f['city'] ?? null, fn ($q, $v) => $q->where('city', $v))
@@ -49,7 +70,13 @@ class BusinessLeadQuery
             ->contactFilter($f['contact'] ?? null)
             ->when(isset($f['saved']) && $f['saved'] !== null, fn ($q) => filter_var($f['saved'], FILTER_VALIDATE_BOOLEAN) ? $q->saved() : $q->notSaved())
             ->when($f['lead_status'] ?? null, fn ($q, $v) => $q->whereHas('lead', fn ($l) => $l->where('status', $v)))
-            ->when(! empty($f['ids']), fn ($q) => $q->whereKey($f['ids']));
+            ->when(! empty($f['ids']), fn ($q) => $q->whereKey($f['ids']))
+            ->when($assigned !== null && $assigned !== '', fn ($q) => match ($assigned) {
+                'none' => $q->whereNull($q->qualifyColumn('assigned_to')),
+                'any' => $q->whereNotNull($q->qualifyColumn('assigned_to')),
+                'me' => $q->where($q->qualifyColumn('assigned_to'), $user->id),
+                default => $q->where($q->qualifyColumn('assigned_to'), (int) $assigned),
+            });
 
         match ($f['scope'] ?? 'all') {
             'verified_contacts' => $q->where('contact_status', ContactStatus::Verified),

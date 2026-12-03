@@ -86,12 +86,57 @@
                     </select>
                 </div>
             @endif
+            <div class="col-6 col-md-2">
+                <select name="assigned_to" class="form-select" data-autosubmit aria-label="{{ __('Assigned to') }}">
+                    <option value="">{{ __('Any assignment') }}</option>
+                    <option value="none" @selected(request('assigned_to') === 'none')>{{ __('Not assigned') }}</option>
+                    <option value="me" @selected(request('assigned_to') === 'me')>{{ __('Assigned to me') }}</option>
+                    @if ($assignees->isNotEmpty())
+                        <option value="any" @selected(request('assigned_to') === 'any')>{{ __('Assigned to anyone') }}</option>
+                        @foreach ($assignees as $a)@if ($a->id !== auth()->id())<option value="{{ $a->id }}" @selected(request('assigned_to') == $a->id)>{{ __('Assigned to') }}: {{ $a->name }}</option>@endif @endforeach
+                    @endif
+                </select>
+            </div>
             <div class="col-12 col-md-auto ms-md-auto d-flex gap-2">
                 <button class="btn btn-success"><i class="bi bi-funnel me-1"></i>{{ __('Filter') }}</button>
                 @if ($q)<a href="{{ route('businesses.index') }}" class="btn btn-light">{{ __('Clear') }}</a>@endif
             </div>
         </div>
     </form>
+
+    @if ($assignees->isNotEmpty())
+        {{-- Bulk assignment (managers / admins): applies to the ticked rows --}}
+        <form method="POST" action="{{ route('businesses.bulk-assign') }}" class="card card-body mb-3" data-bulk-form="ids" data-empty-message="{{ __('Tick the businesses to assign first.') }}" novalidate>
+            @csrf
+            <div class="row g-2 align-items-end">
+                <div class="col-12 small fw-semibold"><i class="bi bi-people me-1"></i>{{ __('Assign selected') }} (<span data-selected-count="ids">0</span>)</div>
+                <div class="col-12 col-md-3">
+                    <label class="form-label small" for="bulk_assign_to">{{ __('Salesperson') }}</label>
+                    <select name="assign_to" id="bulk_assign_to" class="form-select" required>
+                        @foreach ($assignees as $a)<option value="{{ $a->id }}">{{ $a->name }}</option>@endforeach
+                    </select>
+                </div>
+                <div class="col-12 col-md-3">
+                    <div class="form-check mt-md-4">
+                        <input class="form-check-input" type="checkbox" name="save_to_crm" value="1" id="bulk_save" data-bs-toggle="collapse" data-bs-target="#bulk_crm" aria-controls="bulk_crm">
+                        <label class="form-check-label small" for="bulk_save">{{ __('Also save to CRM now') }}</label>
+                    </div>
+                </div>
+                <div class="col-12 col-md-auto ms-md-auto"><button class="btn btn-primary w-100" data-needs-selection="ids"><i class="bi bi-person-check me-1"></i>{{ __('Assign') }}</button></div>
+                <div class="col-12 collapse" id="bulk_crm">
+                    <div class="row g-2">
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small" for="bulk_priority">{{ __('Priority') }}</label>
+                            <select name="priority" id="bulk_priority" class="form-select">@foreach (\App\Enums\LeadPriority::values() as $p)<option value="{{ $p }}" @selected($p === 'Medium')>{{ __($p) }}</option>@endforeach</select>
+                        </div>
+                        <div class="col-6 col-md-3"><label class="form-label small" for="bulk_date">{{ __('First call') }}</label><input type="date" name="next_followup_date" id="bulk_date" min="{{ today()->toDateString() }}" class="form-control"></div>
+                        <div class="col-6 col-md-2"><label class="form-label small" for="bulk_time">{{ __('Time') }}</label><input type="time" name="next_followup_time" id="bulk_time" value="10:00" class="form-control"></div>
+                    </div>
+                </div>
+                <div class="col-12 form-text mt-0">{{ __('Not in the CRM yet: assigned (or saved to the CRM for them when ticked). Already in the CRM: the lead and its follow-ups move to them.') }}</div>
+            </div>
+        </form>
+    @endif
 
     <div class="card">
         <div class="table-responsive">
@@ -106,6 +151,7 @@
                     <th class="d-none d-md-table-cell">{{ __('Contact') }}</th>
                     <th class="d-none d-sm-table-cell">{{ __('CRM') }}</th>
                     @if ($users->isNotEmpty())<th class="d-none d-xl-table-cell">{{ __('Owner') }}</th>@endif
+                    <th class="d-none d-lg-table-cell">{{ __('Assigned to') }}</th>
                 </tr>
                 </thead>
                 <tbody>
@@ -126,9 +172,10 @@
                             @else<span class="badge bg-light text-muted">{{ __('Not saved') }}</span>@endif
                         </td>
                         @if ($users->isNotEmpty())<td class="d-none d-xl-table-cell small">{{ $b->user?->name }}</td>@endif
+                        <td class="d-none d-lg-table-cell small">{{ $b->assignee?->name ?? '—' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="8"><div class="empty-state"><i class="bi bi-buildings"></i>{{ __('No businesses match the filters.') }} <a href="{{ route('finder.search') }}">{{ __('Start searching') }}</a></div></td></tr>
+                    <tr><td colspan="9"><div class="empty-state"><i class="bi bi-buildings"></i>{{ __('No businesses match the filters.') }} <a href="{{ route('finder.search') }}">{{ __('Start searching') }}</a></div></td></tr>
                 @endforelse
                 </tbody>
             </table>

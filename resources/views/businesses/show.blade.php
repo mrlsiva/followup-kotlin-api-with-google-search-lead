@@ -14,16 +14,20 @@
         @if ($canEdit)
             <div class="ms-auto d-flex gap-2">
                 <a href="{{ route('businesses.edit', $b) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil me-1"></i>{{ __('Edit') }}</a>
-                <form method="POST" action="{{ route('businesses.destroy', $b) }}" data-confirm="{{ __('Remove this business? The CRM lead (if any) is kept.') }}">
-                    @csrf @method('DELETE')
-                    <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
-                </form>
+                @if ($canDelete)
+                    <form method="POST" action="{{ route('businesses.destroy', $b) }}" data-confirm="{{ __('Remove this business? The CRM lead (if any) is kept.') }}">
+                        @csrf @method('DELETE')
+                        <button class="btn btn-outline-danger btn-sm" aria-label="{{ __('Remove') }}"><i class="bi bi-trash"></i></button>
+                    </form>
+                @endif
             </div>
         @endif
     </div>
 
     @unless ($isOwner)
-        @if ($canEdit)
+        @if ($b->assigned_to === auth()->id() && ! $lead)
+            <div class="alert alert-info py-2"><i class="bi bi-person-check me-1"></i>{{ __('Assigned to you. Researched by :name: check the details and save it to the CRM when you are ready to call.', ['name' => $b->user?->name]) }}</div>
+        @elseif ($canEdit)
             <div class="alert alert-info py-2"><i class="bi bi-person-check me-1"></i>{{ __('Researched by :name. You can edit it and save it to the CRM.', ['name' => $b->user?->name]) }}</div>
         @else
             <div class="alert alert-info py-2"><i class="bi bi-eye me-1"></i>{{ __('Researched by :name (read-only).', ['name' => $b->user?->name]) }}</div>
@@ -46,6 +50,7 @@
                         <dt>{{ __('Contact source') }}</dt><dd>{{ $b->contact_source ?: '—' }}@if ($b->source_url)<br><a href="{{ $b->source_url }}" target="_blank" rel="noopener nofollow" class="small">{{ \Illuminate\Support\Str::limit($b->source_url, 45) }} <i class="bi bi-box-arrow-up-right"></i></a>@endif</dd>
                         <dt>{{ __('Verified on') }}</dt><dd>{{ $b->contact_verified_at?->format('d M Y') ?? '—' }}</dd>
                         <dt>{{ __('Researched by') }}</dt><dd>{{ $b->user?->name }} · {{ $b->created_at->format('d M Y') }}</dd>
+                        @if ($b->assignee)<dt>{{ __('Assigned to') }}</dt><dd>{{ $b->assignee->name }}@if ($b->assigned_at) · {{ $b->assigned_at->format('d M Y') }}@endif</dd>@endif
                         @if ($b->search)<dt>{{ __('Found via') }}</dt><dd class="small">{{ $b->search->query }}</dd>@endif
                     </dl>
                     @if ($b->notes)
@@ -85,6 +90,31 @@
         </div>
 
         <div class="col-lg-7">
+            {{-- Assignment (managers / admins) --}}
+            @if ($canAssign && ($lead === null || auth()->user()->canReassign((int) $lead->user_id)))
+                <div class="card mb-4">
+                    <div class="card-header"><i class="bi bi-person-lines-fill me-1"></i>{{ $lead ? __('Move lead to another salesperson') : __('Assign to a salesperson') }}</div>
+                    <div class="card-body">
+                        <form method="POST" action="{{ route('businesses.assign', $b) }}" class="row g-2 align-items-end" novalidate>
+                            @csrf
+                            <div class="col-sm-8">
+                                <label class="form-label small" for="assign_select">{{ $lead ? __('Lead owner') : __('Assigned to') }}</label>
+                                <select name="assign_to" id="assign_select" class="form-select">
+                                    @unless ($lead)<option value="">— {{ __('Nobody') }} —</option>@endunless
+                                    @foreach ($assignees as $a)<option value="{{ $a->id }}" @selected($a->id === ($lead ? $lead->user_id : $b->assigned_to))>{{ $a->name }}</option>@endforeach
+                                </select>
+                            </div>
+                            <div class="col-sm-4"><button class="btn btn-outline-primary w-100"><i class="bi bi-person-check me-1"></i>{{ $lead ? __('Move lead') : __('Assign') }}</button></div>
+                        </form>
+                        <div class="form-text">
+                            {{ $lead
+                                ? __('The lead and its follow-ups move to the new salesperson. The business stays credited to whoever researched it.')
+                                : __('The salesperson sees it in their list and saves it to the CRM when ready. To create the CRM lead now, use "Save to CRM" below.') }}
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             {{-- CRM lead --}}
             <div class="card mb-4 {{ $lead ? '' : 'border-warning' }}">
                 <div class="card-header d-flex align-items-center"><span><i class="bi bi-person-badge me-1"></i>{{ __('CRM lead') }}</span>
@@ -147,6 +177,8 @@
                             </div>
                             <div class="col-12"><button class="btn btn-primary"><i class="bi bi-person-plus me-1"></i>{{ __('Save to CRM') }}</button></div>
                         </form>
+                    @elseif (! $canUseCrm && $b->assignee)
+                        <p class="text-muted mb-0">{{ __('Not saved to CRM yet. Assigned to :name, who will save it to the CRM.', ['name' => $b->assignee->name]) }}</p>
                     @elseif (! $canUseCrm)
                         <p class="text-muted mb-0">{{ __('Not saved to CRM yet. A manager or admin will save it to the CRM and assign it to a salesperson.') }}</p>
                     @else

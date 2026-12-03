@@ -114,19 +114,33 @@ the Android app keeps using API tokens.
 | Role | Sees | Can change |
 |---|---|---|
 | `researcher` | own businesses (Business Finder only) | own businesses; no leads, follow-ups or CRM saving |
-| `sales` | own leads, follow-ups, businesses | own records |
-| `manager` | own + the salespeople and researchers assigned to them (`manager_id`) | own + team records (edit, call notes, follow-ups, save to CRM); can reassign team leads |
-| `admin` | everyone + team reports + users | everyone's records; can reassign any lead; manages users |
+| `sales` | own leads, follow-ups, businesses + businesses assigned to them | own records; assigned businesses (edit, verify, save to CRM, not delete) |
+| `manager` | own + the salespeople and researchers assigned to them (`manager_id`) | own + team records (edit, call notes, follow-ups, save to CRM); assigns businesses and reassigns team leads |
+| `admin` | everyone + team reports + users | everyone's records; assigns businesses and reassigns any lead; manages users |
 
 Changes a manager or admin makes to someone else's record stay on that person's record (the lead and its follow-ups keep their owner).
-The API stays owner-only for every role.
+Leads and follow-ups in the API stay owner-only for every role. Businesses in the API follow the same visibility as the
+web panel (found by or assigned to you; managers/admins can ask for their team with `owner=team`).
 
-**Researchers** search, add and verify businesses, but never create CRM leads (`save_to_crm` is ignored for them). Their
-manager (or an admin) opens the business, picks **Assign lead to** and clicks *Save to CRM*: the lead and its first call go
-to that salesperson, while the business stays credited to the researcher. In the web panel the CRM menus are hidden and
+**Researchers** search, add and verify businesses, but never create CRM leads (`save_to_crm` is ignored for them). In the web panel the CRM menus are hidden and
 `/` opens the Finder dashboard. In the API, `/api/business-finder/*` works and the lead, follow-up and dashboard endpoints
 (and `business-finder/leads/{id}/convert`) return 403. The login and `/api/auth/me` responses include `role` and
 `can_use_crm`: when `can_use_crm` is `false`, the app should show only the Business Finder screens.
+
+**Assigning businesses to salespeople** (managers within their team, admins for everyone). A business keeps its finder
+(`user_id`, e.g. the researcher) and gets an assignee (`assigned_to`), the salesperson who works it:
+
+| Business | Assign | Result |
+|---|---|---|
+| Not in the CRM | to a salesperson | They see it in their list (web and app, filter `assigned_to=me`), check it and *Save to CRM* when ready; the lead goes to them |
+| Not in the CRM | to a salesperson + *save to CRM* | The CRM lead (and optional first call) is created for them at once |
+| Not in the CRM | to nobody | Assignment taken back |
+| Already in the CRM | to another salesperson | The lead and all its follow-ups move to them (same as reassigning the lead) |
+
+Do it one at a time on the business page, or tick many rows on **Saved businesses** and use **Assign selected**
+(up to 200). Each business succeeds or fails on its own; for example, a salesperson who already has a lead with that
+phone gets a message for that row. Only the finder or their manager can remove a business; the assignee cannot.
+`/api/auth/me` includes `can_assign_businesses` (managers, admins) so the app can show these screens.
 
 - The oldest existing user becomes **admin** when the roles migration runs. To promote someone else:
   `php artisan crm:make-admin someone@example.com`
@@ -151,9 +165,12 @@ Laravel only builds Google Maps / Google Search links; the salesperson researche
 | GET | `suggestions` · `dashboard` | What to search or verify next · statistics + summary text |
 | GET | `check-duplicate?phone=&business_name=&city=` | Check before saving |
 | POST | `verify-website` (`url`) | Ad-hoc website check (not saved), 10/min |
-| GET / POST | `leads` | List with filters (`website_status`, `contact`, `scope`, `saved`, `lead_status` …) / **Add Business to CRM** |
-| GET / PUT / DELETE | `leads/{id}` | Details with the CRM lead + timeline / edit (synced to the CRM lead) / remove |
-| POST | `leads/{id}/convert` | Save a researched-only business to the CRM (+ first call) |
+| GET / POST | `leads` | List with filters (`website_status`, `contact`, `scope`, `saved`, `lead_status`, `owner=me\|team\|{id}`, `assigned_to=none\|any\|me\|{id}` …) / **Add Business to CRM** |
+| GET / PUT / DELETE | `leads/{id}` | Details with the CRM lead + timeline / edit (synced to the CRM lead) / remove (finder or their manager) |
+| POST | `leads/{id}/convert` | Save a researched-only business to the CRM (+ first call). Lead goes to `assign_to` (managers), else the assignee, else the finder, else you |
+| GET | `assignees` | Managers/admins: salespeople you can assign to |
+| POST | `leads/{id}/assign` | Managers/admins: `assign_to` (or `null`), optional `save_to_crm` + `priority` / `next_followup_date` / `time`. Moves the lead when already in the CRM |
+| POST | `leads/bulk-assign` | Same for up to 200 `ids`; returns a `summary` and a per-business `results` list |
 | POST | `leads/{id}/verify-contact` | Manual contact verification (Pending, Verified, Incorrect number, Disconnected, Do not contact) |
 | POST | `leads/{id}/verify-website` | Check the website and store last checked date, HTTP status and result |
 | GET | `export/csv` · `export/excel` · `export/pdf` | Export with `scope=all\|verified_contacts\|no_website\|followups`, `ids[]=` or list filters, 10/min |

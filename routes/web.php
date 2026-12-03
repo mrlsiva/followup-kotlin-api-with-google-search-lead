@@ -66,11 +66,13 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/', [BusinessController::class, 'store'])->name('store');
         Route::get('export/{format}', [BusinessController::class, 'export'])->whereIn('format', ['csv', 'excel', 'pdf'])
             ->middleware('throttle:exports')->name('export');
+        Route::post('bulk-assign', [BusinessController::class, 'bulkAssign'])->name('bulk-assign');
         Route::get('{businessLead}', [BusinessController::class, 'show'])->name('show');
         Route::get('{businessLead}/edit', [BusinessController::class, 'edit'])->name('edit');
         Route::put('{businessLead}', [BusinessController::class, 'update'])->name('update');
         Route::delete('{businessLead}', [BusinessController::class, 'destroy'])->name('destroy');
         Route::post('{businessLead}/convert', [BusinessController::class, 'convert'])->name('convert');
+        Route::post('{businessLead}/assign', [BusinessController::class, 'assign'])->name('assign');
         Route::post('{businessLead}/verify-contact', [BusinessController::class, 'verifyContact'])->name('verify-contact');
         Route::post('{businessLead}/verify-website', [BusinessController::class, 'verifyWebsite'])->middleware('throttle:website-check')->name('verify-website');
     });

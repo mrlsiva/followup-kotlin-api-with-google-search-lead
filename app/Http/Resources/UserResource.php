@@ -15,6 +15,8 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'role', type: 'string', enum: ['admin', 'manager', 'sales', 'researcher'], example: 'sales'),
         new OA\Property(property: 'can_use_crm', type: 'boolean', example: true,
             description: 'false for researchers: show only the Business Finder screens (lead, follow-up and dashboard endpoints return 403)'),
+        new OA\Property(property: 'can_assign_businesses', type: 'boolean', example: false,
+            description: 'Managers and admins: show the assign / bulk-assign screens (GET /api/business-finder/assignees)'),
         new OA\Property(property: 'created_at', type: 'string', format: 'date-time'),
     ]
 )]
@@ -28,6 +30,7 @@ class UserResource extends JsonResource
             'email' => $this->email,
             'role' => $this->role?->value,
             'can_use_crm' => $this->canUseCrm(),
+            'can_assign_businesses' => $this->canViewTeam(),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

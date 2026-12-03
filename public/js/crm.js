@@ -38,6 +38,24 @@
     a.href = url.toString();
   }));
 
+  // Bulk action on selected rows: <form data-bulk-form="ids" data-empty-message="…"> gets ids[] from the ticked rows
+  document.querySelectorAll('form[data-bulk-form]').forEach((form) => form.addEventListener('submit', (e) => {
+    const name = form.getAttribute('data-bulk-form');
+    const ids = [...document.querySelectorAll(`input[data-row-check="${name}"]:checked`)].map((b) => b.value);
+    form.querySelectorAll('input[data-bulk-id]').forEach((el) => el.remove());
+    if (!ids.length) {
+      e.preventDefault();
+      window.alert(form.getAttribute('data-empty-message') || 'Select at least one row.');
+      return;
+    }
+    ids.forEach((id) => {
+      const input = document.createElement('input');
+      Object.assign(input, { type: 'hidden', name: 'ids[]', value: id });
+      input.setAttribute('data-bulk-id', '');
+      form.appendChild(input);
+    });
+  }));
+
   // District → town suggestions: <select data-district-for="city-list"> + <input list="city-list">
   const districts = window.CRM_DISTRICTS || {};
   document.querySelectorAll('[data-district-for]').forEach((sel) => {

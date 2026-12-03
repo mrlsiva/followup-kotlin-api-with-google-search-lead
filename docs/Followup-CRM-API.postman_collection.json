@@ -458,6 +458,42 @@
           }
         },
         {
+          "name": "Assignees (managers/admins)",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{base_url}}/business-finder/assignees", "host": ["{{base_url}}"], "path": ["business-finder", "assignees"] }, "description": "Salespeople you can assign businesses to. 403 for sales and researcher accounts." }
+        },
+        {
+          "name": "Team businesses waiting for assignment",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{base_url}}/business-finder/leads?owner=team&assigned_to=none&saved=0", "host": ["{{base_url}}"], "path": ["business-finder", "leads"], "query": [
+            { "key": "owner", "value": "team", "description": "me (default) | team | <user id>" },
+            { "key": "assigned_to", "value": "none", "description": "none | any | me | <user id>" },
+            { "key": "saved", "value": "0" }
+          ] } }
+        },
+        {
+          "name": "Assign business to salesperson",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/business-finder/leads/{{business_lead_id}}/assign", "host": ["{{base_url}}"], "path": ["business-finder", "leads", "{{business_lead_id}}", "assign"] },
+            "body": { "mode": "raw", "raw": "{\n  \"assign_to\": 7,\n  \"save_to_crm\": false\n}" },
+            "description": "Managers/admins. assign_to: user id from Assignees (null = take back). save_to_crm=true also creates the CRM lead for them (priority, next_followup_date/time optional). If the business is already in the CRM, the lead and its follow-ups move. result: assigned | unassigned | saved_to_crm | lead_moved | unchanged."
+          }
+        },
+        {
+          "name": "Bulk assign businesses",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/business-finder/leads/bulk-assign", "host": ["{{base_url}}"], "path": ["business-finder", "leads", "bulk-assign"] },
+            "body": { "mode": "raw", "raw": "{\n  \"ids\": [{{business_lead_id}}],\n  \"assign_to\": 7,\n  \"save_to_crm\": true,\n  \"priority\": \"Medium\",\n  \"next_followup_date\": \"{{tomorrow}}\",\n  \"next_followup_time\": \"10:00\"\n}" },
+            "description": "Up to 200 ids. Returns summary counts and a results list (failed rows include a message, e.g. duplicate phone)."
+          }
+        },
+        {
+          "name": "Businesses assigned to me (salesperson)",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{base_url}}/business-finder/leads?assigned_to=me&saved=0", "host": ["{{base_url}}"], "path": ["business-finder", "leads"], "query": [{ "key": "assigned_to", "value": "me" }, { "key": "saved", "value": "0" }] } }
+        },
+        {
           "name": "Verify contact",
           "request": {
             "method": "POST",

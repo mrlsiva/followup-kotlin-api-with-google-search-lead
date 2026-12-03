@@ -45,7 +45,17 @@ use OpenApi\Attributes as OA;
             new OA\Property(property: 'next_followup_date', type: 'string', format: 'date', nullable: true),
             new OA\Property(property: 'next_followup_time', type: 'string', nullable: true),
             new OA\Property(property: 'is_overdue', type: 'boolean'),
+            new OA\Property(property: 'owner', type: 'object', description: 'Salesperson who owns the CRM lead', properties: [
+                new OA\Property(property: 'id', type: 'integer'), new OA\Property(property: 'name', type: 'string', nullable: true),
+            ]),
         ]),
+        new OA\Property(property: 'found_by', type: 'object', description: 'Who researched the business (keeps the credit)', properties: [
+            new OA\Property(property: 'id', type: 'integer'), new OA\Property(property: 'name', type: 'string', nullable: true),
+        ]),
+        new OA\Property(property: 'assigned_to', type: 'object', nullable: true, description: 'Salesperson who works it (null = whoever found it)', properties: [
+            new OA\Property(property: 'id', type: 'integer'), new OA\Property(property: 'name', type: 'string', nullable: true),
+        ]),
+        new OA\Property(property: 'assigned_at', type: 'string', format: 'date-time', nullable: true),
         new OA\Property(property: 'business_search_id', type: 'integer', nullable: true),
         new OA\Property(property: 'created_at', type: 'string', format: 'date-time'),
         new OA\Property(property: 'updated_at', type: 'string', format: 'date-time'),
@@ -94,7 +104,14 @@ class BusinessLeadResource extends JsonResource
                 'next_followup_date' => $next?->format('Y-m-d'),
                 'next_followup_time' => $next?->format('H:i'),
                 'is_overdue' => $next !== null && $next->isPast(),
+                'owner' => ['id' => $lead->user_id, 'name' => $lead->relationLoaded('user') ? $lead->user?->name : null],
             ] : null,
+            'found_by' => $this->relationLoaded('user') && $this->user ? ['id' => $this->user->id, 'name' => $this->user->name] : ['id' => $this->user_id, 'name' => null],
+            'assigned_to' => $this->assigned_to === null ? null : [
+                'id' => $this->assigned_to,
+                'name' => $this->relationLoaded('assignee') ? $this->assignee?->name : null,
+            ],
+            'assigned_at' => $this->assigned_at?->toIso8601String(),
             'business_search_id' => $this->business_search_id,
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
