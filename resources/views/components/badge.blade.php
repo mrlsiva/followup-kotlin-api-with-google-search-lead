@@ -16,6 +16,7 @@
         'Incorrect number', 'Disconnected' => 'bg-danger-subtle text-danger-emphasis', 'Do not contact' => 'text-bg-dark',
         // Call status
         'Not Answered' => 'bg-secondary-subtle text-secondary-emphasis', 'Callback' => 'bg-warning-subtle text-warning-emphasis', 'Closed' => 'text-bg-dark',
+        'Not Interested' => 'bg-danger-subtle text-danger-emphasis',
         // Follow-up / role
         'pending' => 'bg-orange-subtle text-orange', 'completed' => 'bg-teal-subtle text-teal',
         'admin' => 'text-bg-dark', 'manager' => 'bg-teal-subtle text-teal', 'sales' => 'bg-secondary-subtle text-secondary-emphasis',

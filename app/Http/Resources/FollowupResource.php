@@ -26,7 +26,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'time', type: 'string', example: '15:30'),
         new OA\Property(property: 'is_overdue', type: 'boolean', description: 'Pending and past its time — show in red'),
         new OA\Property(property: 'completed_at', type: 'string', format: 'date-time', nullable: true),
-        new OA\Property(property: 'call_status', type: 'string', nullable: true, enum: ['Interested', 'Not Answered', 'Callback', 'Closed']),
+        new OA\Property(property: 'call_status', type: 'string', nullable: true, enum: ['Interested', 'Not Interested', 'Not Answered', 'Callback', 'Closed']),
         new OA\Property(property: 'note', type: 'string', nullable: true),
         new OA\Property(property: 'call_direction', type: 'string', nullable: true, enum: ['outgoing', 'incoming']),
         new OA\Property(property: 'phone_number', type: 'string', nullable: true, example: '+919876543210'),

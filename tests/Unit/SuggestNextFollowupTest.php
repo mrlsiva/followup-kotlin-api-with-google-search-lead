@@ -24,5 +24,6 @@ class SuggestNextFollowupTest extends TestCase
         $this->assertSame('2026-11-16 15:30', $s->suggestNext(CallStatus::Interested, LeadPriority::Low, $base)->format('Y-m-d H:i'));
         $this->assertSame('2026-11-11 10:00', $s->suggestNext(CallStatus::Callback, LeadPriority::Low)->format('Y-m-d H:i'));
         $this->assertNull($s->suggestNext(CallStatus::Closed, LeadPriority::High, $base));
+        $this->assertNull($s->suggestNext(CallStatus::NotInterested, LeadPriority::High, $base));
     }
 }

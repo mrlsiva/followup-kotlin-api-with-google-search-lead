@@ -19,7 +19,7 @@ class MetaController extends Controller
             new OA\Property(property: 'sources', type: 'array', items: new OA\Items(type: 'string'), example: ['WhatsApp', 'Facebook', 'Website', 'Referral', 'Call', 'Walk-in', 'Other']),
             new OA\Property(property: 'statuses', type: 'array', items: new OA\Items(type: 'string'), example: ['New', 'Interested', 'Follow-up', 'Won', 'Lost']),
             new OA\Property(property: 'priorities', type: 'array', items: new OA\Items(type: 'string'), example: ['High', 'Medium', 'Low']),
-            new OA\Property(property: 'call_statuses', type: 'array', items: new OA\Items(type: 'string'), example: ['Interested', 'Not Answered', 'Callback', 'Closed']),
+            new OA\Property(property: 'call_statuses', type: 'array', items: new OA\Items(type: 'string'), example: ['Interested', 'Not Interested', 'Not Answered', 'Callback', 'Closed']),
             new OA\Property(property: 'call_directions', type: 'array', items: new OA\Items(type: 'string'), example: ['outgoing', 'incoming']),
             new OA\Property(property: 'recording_formats', type: 'array', items: new OA\Items(type: 'string'), example: ['m4a', 'mp4', 'aac', 'mp3', 'amr', '3gp', 'ogg', 'opus', 'wav', 'webm']),
             new OA\Property(property: 'recording_max_mb', type: 'integer', example: 25),

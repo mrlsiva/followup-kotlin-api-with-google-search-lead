@@ -123,7 +123,7 @@ class FollowupService
 
     /**
      * Suggest the next follow-up from the call outcome and priority. Keeps the time of day of
-     * $base (10:00 if null), skips Sundays. Returns null for "Closed".
+     * $base (10:00 if null), skips Sundays. Returns null for "Closed" and "Not Interested".
      */
     public function suggestNext(CallStatus $callStatus, LeadPriority $priority, ?Carbon $base = null): ?Carbon
     {
@@ -134,7 +134,7 @@ class FollowupService
                 LeadPriority::Medium => 3,
                 LeadPriority::Low => 5,
             },
-            CallStatus::Closed => null,
+            CallStatus::Closed, CallStatus::NotInterested => null,
         };
         if ($days === null) {
             return null;
@@ -162,7 +162,7 @@ class FollowupService
         if ($scheduleNext === false) {
             return null;            // explicitly "no next follow-up"
         }
-        if ($scheduleNext === true || $data['call_status'] === CallStatus::Closed) {
+        if ($scheduleNext === true || $data['call_status']->endsFollowups()) {
             return $this->suggestNext($data['call_status'], $lead->priority, $base);
         }
 
@@ -175,6 +175,7 @@ class FollowupService
         $status = match (true) {
             $callStatus === CallStatus::Interested && in_array($lead->status, [LeadStatus::New, LeadStatus::FollowUp], true) => LeadStatus::Interested,
             in_array($callStatus, [CallStatus::Callback, CallStatus::NotAnswered], true) && $lead->status === LeadStatus::New => LeadStatus::FollowUp,
+            $callStatus === CallStatus::NotInterested && ! in_array($lead->status, [LeadStatus::Won, LeadStatus::Lost], true) => LeadStatus::Lost,
             default => null,
         };
         if ($status) {

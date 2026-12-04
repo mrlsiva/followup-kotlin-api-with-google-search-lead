@@ -62,11 +62,12 @@ Each user sees only their own leads; another user's record returns 404.
   |---|---|
   | Not Answered / Callback | +1 day |
   | Interested | +1 day (High) · +3 (Medium) · +5 (Low) |
+  | Not Interested | none (lead status becomes `Lost`, unless already `Won`) |
   | Closed | none |
 
   The time of day is kept and Sundays are skipped.
 - Lead status follows obvious outcomes: Interested → `Interested`; Callback / Not Answered on a
-  `New` lead → `Follow-up`.
+  `New` lead → `Follow-up`; Not Interested → `Lost` (a `Won` lead is left alone).
 
 ### Call details and recordings
 The phone makes the call; the app sends what happened to the backend. Both `POST /api/leads/{id}/followups` and

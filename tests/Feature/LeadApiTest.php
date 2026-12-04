@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Followup;
 use App\Models\Lead;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -119,6 +120,26 @@ class LeadApiTest extends TestCase
         $this->postJson("/api/followups/{$lead2['followups'][0]['id']}/complete", [
             'call_status' => 'Callback', 'next_followup_date' => '2026-11-20', 'next_followup_time' => '09:30',
         ])->assertJsonPath('next_followup.date', '2026-11-20')->assertJsonPath('next_followup.time', '09:30');
+    }
+
+    public function test_not_interested_stops_followups_and_marks_lead_lost(): void
+    {
+        $lead = $this->createLead();
+        $this->getJson('/api/options')->assertJsonPath('call_statuses.1', 'Not Interested');
+
+        // A note (without schedule instructions) still cancels the pending follow-up
+        $this->postJson("/api/leads/{$lead['id']}/followups", ['call_status' => 'Not Interested', 'note' => 'Not interested'])
+            ->assertCreated()
+            ->assertJsonPath('data.call_status', 'Not Interested')
+            ->assertJsonPath('lead.status', 'Lost')
+            ->assertJsonPath('lead.next_followup_at', null);
+        $this->assertSame(0, Followup::where('lead_id', $lead['id'])->pending()->count());
+
+        // Completing a follow-up with it schedules nothing; a Won lead stays Won
+        $won = $this->createLead(['name' => 'Won lead', 'mobile' => '9000000001']);
+        $this->putJson("/api/leads/{$won['id']}", ['status' => 'Won'])->assertOk();
+        $this->postJson("/api/followups/{$won['followups'][0]['id']}/complete", ['call_status' => 'Not Interested'])
+            ->assertOk()->assertJsonPath('next_followup', null)->assertJsonPath('lead.status', 'Won');
     }
 
     public function test_add_note_and_timeline(): void

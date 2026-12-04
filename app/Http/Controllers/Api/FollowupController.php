@@ -148,7 +148,8 @@ class FollowupController extends Controller
     #[OA\Post(
         path: '/api/followups/{followup}/complete', summary: 'Mark a follow-up completed and schedule the next one automatically',
         description: "Records the call outcome. Unless `schedule_next=false` or an explicit next date is sent, the next follow-up is auto-scheduled:\n\n"
-            ."| Status after call | Next follow-up |\n|---|---|\n| Not Answered / Callback | +1 day |\n| Interested | +1 day (High), +3 (Medium), +5 (Low) |\n| Closed | none |\n\nThe original time of day is kept and Sundays are skipped.",
+            ."| Status after call | Next follow-up |\n|---|---|\n| Not Answered / Callback | +1 day |\n| Interested | +1 day (High), +3 (Medium), +5 (Low) |\n| Not Interested | none (lead status → Lost) |
+| Closed | none |\n\nThe original time of day is kept and Sundays are skipped.",
         tags: ['Follow-ups'], security: [['sanctum' => []]],
         parameters: [new OA\Parameter(name: 'followup', in: 'path', required: true, schema: new OA\Schema(type: 'integer'))],
         requestBody: new OA\RequestBody(required: true, description: 'Same fields as FollowupNoteInput (call details included). Send multipart/form-data to include the `recording` file.', content: [

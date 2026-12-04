@@ -16,7 +16,7 @@ use OpenApi\Attributes as OA;
     new OA\Property(property: 'date', type: 'string', format: 'date', example: '2026-11-10', description: 'When the call happened (default today)'),
     new OA\Property(property: 'time', type: 'string', example: '11:15', description: 'HH:MM 24h (default now)'),
     new OA\Property(property: 'note', type: 'string', example: 'Asked for revised pricing, call back Friday'),
-    new OA\Property(property: 'call_status', type: 'string', enum: ['Interested', 'Not Answered', 'Callback', 'Closed']),
+    new OA\Property(property: 'call_status', type: 'string', enum: ['Interested', 'Not Interested', 'Not Answered', 'Callback', 'Closed']),
     new OA\Property(property: 'schedule_next', type: 'boolean', nullable: true, description: "true = auto-schedule next follow-up from call status + priority; false = no next follow-up; omitted = keep the current schedule (notes) / auto-schedule (complete)"),
     new OA\Property(property: 'next_followup_date', type: 'string', format: 'date', nullable: true, example: '2026-11-14', description: 'Explicit next follow-up (overrides schedule_next)'),
     new OA\Property(property: 'next_followup_time', type: 'string', nullable: true, example: '11:00'),

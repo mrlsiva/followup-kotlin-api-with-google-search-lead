@@ -20,7 +20,7 @@
                 <textarea class="form-control mb-3" name="note" id="complete_note" rows="3" placeholder="{{ __('What was discussed?') }}"></textarea>
 
                 <input type="hidden" name="schedule_next" value="1">
-                <div class="form-text mb-2"><i class="bi bi-magic"></i> {{ __('The next follow-up is scheduled automatically (Not Answered / Callback: +1 day · Interested: +1/+3/+5 days by priority · Closed: none, Sundays skipped). Pick a date to override.') }}</div>
+                <div class="form-text mb-2"><i class="bi bi-magic"></i> {{ __('The next follow-up is scheduled automatically (Not Answered / Callback: +1 day · Interested: +1/+3/+5 days by priority · Not Interested / Closed: none, Sundays skipped). Pick a date to override.') }}</div>
                 <div class="row g-2">
                     <div class="col-7"><input type="date" class="form-control" name="next_followup_date" min="{{ today()->toDateString() }}" aria-label="{{ __('Next follow-up date') }}"></div>
                     <div class="col-5"><input type="time" class="form-control" name="next_followup_time" aria-label="{{ __('Time') }}"></div>

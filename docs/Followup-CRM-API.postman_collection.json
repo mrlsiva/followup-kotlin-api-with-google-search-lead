@@ -173,7 +173,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": { "raw": "{{base_url}}/leads/{{lead_id}}/followups", "host": ["{{base_url}}"], "path": ["leads", "{{lead_id}}", "followups"] },
             "body": { "mode": "raw", "raw": "{\n  \"note\": \"Asked for revised pricing\",\n  \"call_status\": \"Callback\",\n  \"schedule_next\": true\n}" },
-            "description": "Optional `date` (YYYY-MM-DD) and `time` (HH:MM) of the call — default now. `call_status`: Interested | Not Answered | Callback | Closed."
+            "description": "Optional `date` (YYYY-MM-DD) and `time` (HH:MM) of the call — default now. `call_status`: Interested | Not Interested | Not Answered | Callback | Closed."
           }
         }
       ]
@@ -219,7 +219,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "url": { "raw": "{{base_url}}/followups/{{followup_id}}/complete", "host": ["{{base_url}}"], "path": ["followups", "{{followup_id}}", "complete"] },
             "body": { "mode": "raw", "raw": "{\n  \"call_status\": \"Interested\",\n  \"note\": \"Spoke to owner, sending quotation\",\n  \"schedule_next\": true\n}" },
-            "description": "Next follow-up: Not Answered / Callback +1 day; Interested +1 (High) / +3 (Medium) / +5 (Low); Closed none. Time kept, Sundays skipped. Send next_followup_date/time to override."
+            "description": "Next follow-up: Not Answered / Callback +1 day; Interested +1 (High) / +3 (Medium) / +5 (Low); Not Interested / Closed none (Not Interested also sets the lead to Lost). Time kept, Sundays skipped. Send next_followup_date/time to override."
           }
         },
         {
